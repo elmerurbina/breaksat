@@ -10,7 +10,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), json
 
 test("installs, updates, and never replaces something else", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "breaksat-install-")); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const home = path.join(dir, "home"), bin = (...args) => spawnSync(process.execPath, [path.join(root, "bin/breaksat.mjs"), ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } });
+  const home = path.join(dir, "home"), bin = (...args) => spawnSync(process.execPath, [path.join(root, "cli/breaksat.mjs"), ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } });
   const skill = path.join(dir, ".claude/skills/breaksat");
   assert.match(bin().stdout, /^Installed/);
   const tool = spawnSync(process.execPath, [path.join(skill, "scripts/breaksat.mjs"), "help"], { cwd: dir, encoding: "utf8" });

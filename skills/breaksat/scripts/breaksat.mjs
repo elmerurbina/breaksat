@@ -6,7 +6,7 @@ import net from "node:net";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { request } from "./lib/http.mjs";
-import pg from "./vendor/pg.mjs";
+import { connect } from "./lib/db.mjs";
 import { startProxy } from "./lib/proxy.mjs";
 import { describe, prepare, grow } from "./lib/seed.mjs";
 import { startSupabase, statsCapture, supabaseLogin, supabaseAccount } from "./lib/supabase.mjs";
@@ -179,7 +179,7 @@ async function explain(db, q, tableRows) {
     if (role) await db.query(`SET LOCAL ROLE ${role}`); // so the same row-level security rules apply
     if (generic) { // real values are unknown, so ask for the plan that works for any value
       await db.query("SET LOCAL plan_cache_mode = force_generic_plan");
-      await db.query({ text: `PREPARE breaksat_plan AS ${sql}` });
+      await db.query(`PREPARE breaksat_plan AS ${sql}`);
     }
     const { rows } = generic ? await db.query(`EXPLAIN (FORMAT JSON) EXECUTE breaksat_plan${count ? `(${Array(count).fill("NULL").join(", ")})` : ""}`) : await db.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, params);
     q.plan = rows[0]["QUERY PLAN"][0].Plan;
@@ -226,7 +226,6 @@ async function run() {
   process.once("SIGINT", interrupt).once("SIGTERM", interrupt);
   const crash = (error) => { console.error(`\nbreaksat stopped because of an internal error. Please report it.\n${error?.stack ?? error}`); stopping ??= cleanup().then(() => process.exit(1)); };
   process.once("uncaughtException", crash).once("unhandledRejection", crash);
-  const connect = async (url) => { const client = new pg.Client({ connectionString: url }); client.on("error", () => {}); await client.connect(); return client; };
   try {
     let direct, watched, capture;
     if (c.database.supabase) {

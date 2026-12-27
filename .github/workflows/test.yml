@@ -19,6 +19,9 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: "${{ matrix.node }}" }
       - run: npm test
+      - if: matrix.node == 24
+        run: npm run pack && node --test test/integration.test.mjs
+        env: { BREAKSAT_TEST_PACKED: "${{ github.workspace }}/dist/agensi/scripts" }
   other-systems:
     runs-on: ${{ matrix.os }}
     strategy: { matrix: { os: [windows-latest, macos-latest] } }

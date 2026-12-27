@@ -15,11 +15,17 @@ export function separateConfig(toml, project) {
   return /^[ \t]*project_id[ \t]*=/m.test(toml) ? toml.replace(/^[ \t]*project_id[ \t]*=.*$/m, line) : `${line}\n${toml}`;
 }
 
+// Uses the Supabase program the user already has: the project's own, or one installed on the computer. Nothing is downloaded.
+function findCli() {
+  for (const program of ["npx --no-install supabase", "supabase"]) try { execFileSync(`${program} --version`, { shell: true, stdio: "ignore", timeout: 60_000 }); return program; } catch {}
+  throw new Error("The Supabase program was not found. Add the supabase package to the project, or install it as supabase.com/docs/guides/local-development/cli/getting-started explains.");
+}
+
 export async function startSupabase({ name, exclude, runShell }) {
   const source = path.resolve("supabase");
-  if (!fs.existsSync(path.join(source, "config.toml"))) throw new Error('database.supabase is true, but supabase/config.toml was not found. Run "npx supabase init" first.');
+  if (!fs.existsSync(path.join(source, "config.toml"))) throw new Error('database.supabase is true, but supabase/config.toml was not found. Run "supabase init" in the project first.');
   const project = "breaksat-" + name.replaceAll("_", "-"), dir = path.join(os.tmpdir(), project), target = path.join(dir, "supabase");
-  const cli = (args) => runShell(`npx --yes supabase ${args} --workdir "${dir}"`);
+  const program = findCli(), cli = (args) => runShell(`${program} ${args} --workdir "${dir}"`);
   const stop = async () => { await cli("stop --no-backup").catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); };
   if (fs.existsSync(dir)) await stop();
   fs.mkdirSync(target, { recursive: true });
@@ -28,7 +34,7 @@ export async function startSupabase({ name, exclude, runShell }) {
   fs.writeFileSync(file, separateConfig(fs.readFileSync(file, "utf8"), project));
   try {
     await cli(`start -x ${exclude ?? SKIP}`);
-    const out = execFileSync(`npx --yes supabase status -o env --workdir "${dir}"`, { shell: true, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const out = execFileSync(`${program} status -o env --workdir "${dir}"`, { shell: true, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     const env = Object.fromEntries([...out.matchAll(/^(\w+)="?([^"\r\n]*)"?/gm)].map((m) => [m[1], m[2]]));
     if (!env.DB_URL || !env.API_URL) throw new Error("Supabase started, but its address could not be read.");
     const db = new URL(env.DB_URL), admin = new URL(env.DB_URL); admin.username = "supabase_admin";

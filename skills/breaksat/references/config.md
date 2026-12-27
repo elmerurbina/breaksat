@@ -6,8 +6,8 @@
 {
   "name": "My shop",
   "app": {
-    "build": "npx next build",
-    "start": "npx next start -p {port}",
+    "build": "npx --no-install next build",
+    "start": "npx --no-install next start -p {port}",
     "port": 4310,
     "ready": "/api/health",
     "databaseEnv": ["DATABASE_URL"],
@@ -15,7 +15,7 @@
   },
   "database": {
     "server": "postgres://postgres:postgres@127.0.0.1:5432/postgres",
-    "setup": ["npx prisma migrate deploy", "npx prisma db seed"]
+    "setup": ["npx --no-install prisma migrate deploy", "npx --no-install prisma db seed"]
   },
   "scale": {
     "unit": "orders",
@@ -74,6 +74,7 @@ Sends the request once and keeps the cookies. Use `form` instead of `body` for f
   "endpoints": [{ "name": "Messages", "api": "supabase", "path": "/rest/v1/messages?select=*&order=created_at.desc" }]
 }
 ```
+- Needs the Supabase program, either in the project (`supabase` package) or installed on the computer. breaksat does not download it.
 - The first run downloads about 1.5 GB of Docker images; warn the user.
 - Copies `supabase/` (not its `.env` files) and starts a second Supabase with its own name and ports. The user's local data is not touched. Migrations and `seed.sql` run as usual, and the test account is created for you.
 - `"api": "supabase"` calls the Supabase API directly, as `supabase-js` does in the browser. Turn each important `.from(...).select(...)` in the code into its address: `.eq("id", 1)` is `id=eq.1`. If every endpoint is like this, leave `app` out.

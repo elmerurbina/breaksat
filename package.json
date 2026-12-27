@@ -1,6 +1,6 @@
 {
   "name": "breaksat",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Find out where your app breaks before your users do: grows a throwaway Postgres database, measures every page, links each slowdown to the code and writes a shareable report.",
   "keywords": [
     "agent-skill",
@@ -18,10 +18,10 @@
   },
   "type": "module",
   "bin": {
-    "breaksat": "bin/breaksat.mjs"
+    "breaksat": "cli/breaksat.mjs"
   },
   "files": [
-    "bin",
+    "cli",
     "skills"
   ],
   "license": "MIT",
@@ -29,6 +29,7 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "pack": "node tools/pack.mjs"
   }
 }

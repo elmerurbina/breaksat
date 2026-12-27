@@ -1,5 +1,5 @@
 import http from "node:http";
-import pg from "../../skills/breaksat/scripts/vendor/pg.mjs";
+import pg from "../vendor/pg.mjs";
 const e = process.env, pool = new pg.Pool(e.DB_URL ? { connectionString: e.DB_URL } : { host: e.DB_HOST, port: e.DB_PORT, database: e.DB_NAME, user: e.DB_USER, password: e.DB_PASSWORD });
 const q = (...a) => pool.query(...a), one = async (sql) => Object.values((await q(sql)).rows[0])[0];
 const pages = {

@@ -1,0 +1,17 @@
+{
+  "name": "breaksat",
+  "version": "1.1.0",
+  "description": "Find out where your web app breaks before your users do: Claude tests it with more and more data, finds the code behind each slow page, and proves the fix.",
+  "author": {
+    "name": "breaksat contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "performance",
+    "postgres",
+    "load-testing",
+    "n-plus-one"
+  ],
+  "homepage": "https://github.com/elmerurbina/breaksat",
+  "repository": "https://github.com/elmerurbina/breaksat"
+}

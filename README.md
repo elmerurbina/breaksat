@@ -85,6 +85,8 @@ node ../../skills/breaksat/scripts/breaksat.mjs report
 - It refuses databases on other computers, so it cannot overload production.
 - It sends only GET requests, plus the login you set up.
 - It changes your code only after you agree.
+- It sends nothing to anyone: no accounts, no statistics, and it downloads no programs. For Supabase projects, the Supabase program itself may download its Docker images.
+- It runs only your project's own commands, the ones in `breaksat.config.json`.
 
 The app does run with its normal settings, so use dummy keys for paid services. More in [SECURITY.md](SECURITY.md).
 

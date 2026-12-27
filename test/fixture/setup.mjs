@@ -1,4 +1,4 @@
-import pg from "../../skills/breaksat/scripts/vendor/pg.mjs";
+import pg from "../vendor/pg.mjs";
 const e = process.env, c = new pg.Client(e.DB_URL ? { connectionString: e.DB_URL } : { host: e.DB_HOST, port: e.DB_PORT, database: e.DB_NAME, user: e.DB_USER, password: e.DB_PASSWORD });
 await c.connect();
 await c.query(`CREATE TYPE "Role" AS ENUM ('ADMIN','USER'); CREATE SCHEMA other;

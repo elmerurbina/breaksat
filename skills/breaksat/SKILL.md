@@ -1,6 +1,11 @@
 ---
 name: breaksat
 description: Find out where a web app will break before real users do. Grows a throwaway Postgres database to 1,000, 10,000 and 100,000+ rows, calls the app's pages and API routes at each size and with many visitors at once, counts and times every SQL query, then links each slowdown to the exact code and writes a shareable HTML report with graphs, code blocks and before/after proof. Use whenever someone asks if an app is ready to launch, will scale, or can handle more users or data; when pages load slowly, latency is high, or something works locally but is slow in production; when looking for N+1 queries, missing indexes, wasteful calls or business logic that does too much work; or when they want a load test or performance report, even if they don't say "load test". Works with any app on Postgres (Next.js, Prisma, Drizzle, Express, Django, Rails, Go, apps in Docker) and with Supabase projects, including those that only use supabase-js. Not for security testing.
+metadata:
+  openclaw:
+    requires:
+      bins: [node]
+    homepage: https://github.com/elmerurbina/breaksat
 ---
 
 # breaksat
@@ -12,7 +17,7 @@ Apps are built against ten rows, where everything is fast. This skill finds the 
 ## Before starting
 
 - Needs Node 20.11+ and a Postgres server on this computer (a Docker container is fine). The tool creates its own database there and deletes it afterwards, so the user's development data is never touched. It refuses servers on other machines; don't work around that, because a load test can take a production system down.
-- Nothing to install. For Supabase projects Docker must be running: the tool starts a second, separate Supabase and removes it at the end.
+- Nothing to install. Supabase projects also need the Supabase program and Docker running: the tool starts a second, separate Supabase and removes it at the end.
 - **Not supported:** databases other than Postgres, hosted-only databases with no local copy, and requests other than GET. Say so early instead of producing an empty report.
 - The app will run with its normal `.env`. If any tested page calls a paid or outside service (AI, email, payments), override that key with a dummy value in `app.env`, or leave the page out.
 

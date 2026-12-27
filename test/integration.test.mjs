@@ -5,9 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import pg from "../skills/breaksat/scripts/vendor/pg.mjs";
+import pg from "./vendor/pg.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url)), tool = path.join(here, "../skills/breaksat/scripts/breaksat.mjs");
+const here = path.dirname(fileURLToPath(import.meta.url)), packed = process.env.BREAKSAT_TEST_PACKED; // a folder with the joined scripts of tools/pack.mjs
+const tool = packed ? path.join(packed, "breaksat-measure.mjs") : path.join(here, "../skills/breaksat/scripts/breaksat.mjs"), reportTool = packed ? [path.join(packed, "breaksat-report.mjs")] : [tool, "report"];
 const server = process.env.BREAKSAT_TEST_DB, opts = { concurrency: true, skip: !server && "BREAKSAT_TEST_DB is not set" };
 const node = (file) => `node "${path.join(here, "fixture", file)}"`;
 const parts = { DB_HOST: "{host}", DB_PORT: "{port}", DB_NAME: "{database}", DB_USER: "{user}", DB_PASSWORD: "{password}" };
@@ -49,7 +50,7 @@ test("measures an awkward app and finds the planted problems", opts, async () =>
   assert.equal(r.page("boom").results.at(-1).status, "error"); assert.match(r.out, /too many/);
   assert.equal(r.data.load.steps.length, 2);
   assert.equal((await sql("SELECT FROM pg_database WHERE datname = 'breaksat_t_full'")).length, 0, "the temporary database is removed");
-  const report = await new Promise((ok) => spawn(process.execPath, [tool, "report", "--after", "before"], { cwd: r.dir }).on("close", ok));
+  const report = await new Promise((ok) => spawn(process.execPath, [...reportTool, "--after", "before"], { cwd: r.dir }).on("close", ok));
   assert.equal(report, 0); assert.match(fs.readFileSync(path.join(r.dir, ".breaksat/report.html"), "utf8"), /t full[\s\S]*Same/);
 });
 
