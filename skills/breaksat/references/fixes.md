@@ -4,6 +4,8 @@
 
 **Missing index.** Put columns compared with `=` first, then the sort column: `(customer_id, created_at DESC)`. Postgres does not index foreign keys by itself. Traps: `lower(email)` needs an index on `lower(email)`; `LIKE '%text%'` needs `pg_trgm`; each index slows writes, so don't add one per column. On a live table use `CREATE INDEX CONCURRENTLY`, outside a transaction.
 
+**A subquery searched for each row (`subquery`).** `id IN (...) OR id IN (...)` can make Postgres go through a long list again and again. Prisma writes this for `OR` between relation filters (`{ OR: [{ author: { demo: true } }, { author: { id } }] }`). Load the few parent ids first and filter with one `IN`, use `UNION`, or load the limited set and filter it in code. An index alone will not help.
+
 **Lists without a limit.** Return one page and continue from the last id (`WHERE id > $1 ORDER BY id LIMIT 50`). `OFFSET` gets slower with every page. This changes the answer, so update the screen that uses it.
 
 **Sums in app code.** Use `GROUP BY`, `count`, `sum`. Traps: `bigint` and `numeric` reach JavaScript as text; check time zones and rounding against the old result.

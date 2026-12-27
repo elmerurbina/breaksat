@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 // breaksat: grows a throwaway database, calls the app at each size, and shows where it breaks.
 import { spawn, execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { request } from "./lib/http.mjs";
 import pg from "./vendor/pg.mjs";
 import { startProxy } from "./lib/proxy.mjs";
 import { describe, prepare, grow } from "./lib/seed.mjs";
 import { startSupabase, statsCapture, supabaseLogin, supabaseAccount } from "./lib/supabase.mjs";
-import { summarizeQueries, summarizeTotals, percentile, median, breakPoint, detect } from "./lib/analyze.mjs";
+import { summarizeQueries, summarizeTotals, percentile, median, breakPoint, detect, fingerprint } from "./lib/analyze.mjs";
 import { writeReport } from "./lib/report.mjs";
 
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
-const OUT = ".breaksat", MARK = "created by breaksat; safe to delete", LIMIT_MS = 20_000;
+const OUT = ".breaksat", MARK = "created by breaksat; safe to delete", LIMIT_MS = 20_000, STARTED = Date.now();
 const [command = "help", ...args] = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf("--" + name); return i < 0 ? fallback : args[i + 1]?.startsWith("--") || args[i + 1] === undefined ? true : args[i + 1]; };
 const say = (text) => console.log(text), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,7 +95,7 @@ async function startApp(c, address, supabase) {
   try {
     for (let i = 0; ; i++) {
       if (child.exitCode !== null || i > 360) throw new Error(`The app did not start. It must keep running and answer ${c.app.ready ?? c.endpoints[0].path}.\n${child.output}`);
-      try { const r = await fetch(base + (c.app.ready ?? c.endpoints[0].path), { signal: AbortSignal.timeout(5000), redirect: "manual" }); await r.arrayBuffer(); if (r.status < 500) break; } catch {}
+      try { const r = await request(base + (c.app.ready ?? c.endpoints[0].path), { limit: 5000 }); if (r.status < 500) break; } catch {}
       await sleep(250);
     }
     return { base, stop, child, headers: await login(c, base, supabase, address) };
@@ -112,37 +112,35 @@ async function login(c, base, supabase, address) {
   }
   if (c.login.supabase) { const s = await supabaseLogin(supabase, c.login.supabase); return { ...headers, authorization: `Bearer ${s.token}`, cookie: s.cookie }; }
   const { path: url, method = "POST", body, csrf, token } = c.login, jar = new Map();
-  const keep = (r) => { for (const x of r.headers.getSetCookie()) { const [pair] = x.split(";"), at = pair.indexOf("="); jar.set(pair.slice(0, at), pair.slice(at + 1)); } };
+  const keep = (r) => { for (const x of r.headers["set-cookie"] ?? []) { const [pair] = x.split(";"), at = pair.indexOf("="); jar.set(pair.slice(0, at), pair.slice(at + 1)); } };
   const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
   const form = c.login.form && { ...c.login.form }, extra = {};
   if (csrf) { // the form carries a hidden value that must be sent back
-    const r = await fetch(base + (csrf.page ?? url), { redirect: "manual" }), html = await r.text(); keep(r);
+    const r = await request(base + (csrf.page ?? url)), html = r.body.toString(); keep(r);
     const tag = [...html.matchAll(/<(?:input|meta)[^>]*>/g)].map((m) => m[0]).find((t) => new RegExp(`name=["']?${csrf.field}["'\\s>]`).test(t));
     const value = tag?.match(/(?:value|content)=["']([^"']*)/)?.[1] ?? (csrf.cookie && jar.get(csrf.cookie));
     if (!value) throw new Error(`login.csrf: no field called "${csrf.field}" was found on ${csrf.page ?? url}.`);
     if (form) form[csrf.field] = value;
     if (csrf.header) extra[csrf.header] = value;
   }
-  const r = await fetch(base + url, { method, redirect: "manual", headers: { "content-type": form ? "application/x-www-form-urlencoded" : "application/json", origin: base, referer: base + url, ...(jar.size && { cookie: cookie() }), ...extra }, body: form ? new URLSearchParams(form) : JSON.stringify(body) });
+  const r = await request(base + url, { method, headers: { "content-type": form ? "application/x-www-form-urlencoded" : "application/json", origin: base, referer: base + url, ...(jar.size && { cookie: cookie() }), ...extra }, body: form ? new URLSearchParams(form).toString() : JSON.stringify(body) });
   const before = jar.size; keep(r);
-  const text = await r.text();
-  if (r.status >= 400) throw new Error(`Login at ${url} returned ${r.status}: ${text.slice(0, 200)}`);
+  if (r.status >= 400) throw new Error(`Login at ${url} returned ${r.status}: ${text(r.body)}`);
   if (token) {
-    const value = token.field.split(".").reduce((o, k) => o?.[k], JSON.parse(text));
+    const value = token.field.split(".").reduce((o, k) => o?.[k], JSON.parse(r.body));
     if (!value) throw new Error(`Login worked, but its answer has no "${token.field}".`);
     return { ...headers, [token.header ?? "authorization"]: (token.prefix ?? "Bearer ") + value };
   }
-  if (!r.headers.getSetCookie().length || (csrf && jar.size === before && r.status === 200)) throw new Error(`Login at ${url} returned ${r.status} without a session cookie. Check the test account.`);
+  if (!r.headers["set-cookie"] || (csrf && jar.size === before && r.status === 200)) throw new Error(`Login at ${url} returned ${r.status} without a session cookie. Check the test account.`);
   return { ...headers, cookie: cookie() };
 }
 
-async function call(url, headers, limit = LIMIT_MS) {
+async function call(url, headers) {
   const start = performance.now();
   try {
-    const r = await fetch(url, { headers, redirect: "manual", signal: AbortSignal.timeout(limit) }), first = performance.now() - start;
-    const body = Buffer.from(await r.arrayBuffer());
-    return { ms: performance.now() - start, first, code: r.status, body, type: r.headers.get("content-type") ?? "", to: r.headers.get("location"), ok: r.status >= 200 && r.status < 300 };
-  } catch (error) { return { ms: performance.now() - start, timeout: error.name === "TimeoutError", ok: false, code: 0, error: error.cause?.message ?? error.message }; }
+    const r = await request(url, { headers, limit: LIMIT_MS });
+    return { ...r, code: r.status, type: r.headers["content-type"] ?? "", to: r.headers.location, ok: r.status >= 200 && r.status < 300 };
+  } catch (error) { return { ms: performance.now() - start, timeout: error.code === "BREAKSAT_TIMEOUT", ok: false, code: 0, error: error.message || error.code }; }
 }
 
 async function resolvePath(db, e) {
@@ -167,7 +165,7 @@ async function measure(capture, url, headers) {
   const times = samples.map((s) => s.ms), typical = median(times);
   const mid = samples.reduce((a, b) => (Math.abs(b.ms - typical) < Math.abs(a.ms - typical) ? b : a));
   return { status: "ok", samples: samples.length, typical, slowest: Math.max(...times), firstByte: median(samples.map((s) => s.first)), bytes: mid.body.length,
-    hash: /json/.test(mid.type) ? createHash("sha256").update(mid.body).digest("hex").slice(0, 16) : null, queryCount: mid.q.count, dbMs: Math.min(typical, median(samples.map((s) => s.q.dbMs))), steps: mid.q.steps,
+    hash: /json/.test(mid.type) ? fingerprint(mid.body, STARTED) : null, sorted: /json/.test(mid.type) ? fingerprint(mid.body, STARTED, true) : null, queryCount: mid.q.count, dbMs: Math.min(typical, median(samples.map((s) => s.q.dbMs))), steps: mid.q.steps,
     queries: mid.q.groups.slice(0, 12), html: /html/.test(mid.type) ? mid.body.toString("utf8") : undefined };
 }
 
@@ -226,12 +224,15 @@ async function run() {
   };
   let stopping; const interrupt = () => (stopping ??= cleanup().then(() => process.exit(130)));
   process.once("SIGINT", interrupt).once("SIGTERM", interrupt);
+  const crash = (error) => { console.error(`\nbreaksat stopped because of an internal error. Please report it.\n${error?.stack ?? error}`); stopping ??= cleanup().then(() => process.exit(1)); };
+  process.once("uncaughtException", crash).once("unhandledRejection", crash);
   const connect = async (url) => { const client = new pg.Client({ connectionString: url }); client.on("error", () => {}); await client.connect(); return client; };
   try {
     let direct, watched, capture;
     if (c.database.supabase) {
-      say("Starting a separate, temporary Supabase (the first time can take some minutes)");
-      supabase = await startSupabase({ name: name.slice(9), exclude: c.database.exclude, runShell });
+      say("Starting a separate, temporary Supabase (the first time it downloads about 1.5 GB, which can take many minutes)");
+      const began = Date.now(), alive = setInterval(() => say(`  still starting, ${Math.round((Date.now() - began) / 60_000)} min`), 60_000);
+      try { supabase = await startSupabase({ name: name.slice(9), exclude: c.database.exclude, runShell }); } finally { clearInterval(alive); }
       db = await connect(supabase.admin); direct = watched = supabase.databaseUrl; capture = statsCapture(db);
     } else {
       const server = new URL(c.database.server), target = new URL(server); target.pathname = "/" + name; target.search = "";

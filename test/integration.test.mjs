@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,8 +17,10 @@ function config(name, port, more = {}) {
   return { name, app: { start: node("app.mjs"), port, portEnv: "PORT", ready: "/ready", databaseEnv: ["DB_URL"], ...more.app }, database: { server, setup: [node("setup.mjs")], ...more.database },
     scale: { unit: "posts", sizes: [100, 1000], tables: { "User": 0.2, "Post": 1 }, ...more.scale }, login: more.login ?? { path: "/token", body: {}, token: { field: "data.token" } }, load: more.load ?? false, endpoints: more.endpoints ?? pages("simple") };
 }
+const made = [];
+after(() => made.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
 async function breaksat(c, args = ["run"]) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "breaksat-test-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "breaksat-test-")); made.push(dir);
   fs.writeFileSync(path.join(dir, "breaksat.config.json"), JSON.stringify(c));
   const child = spawn(process.execPath, [tool, ...args], { cwd: dir, env: { ...process.env, DB_URL: "" } });
   let out = ""; for (const s of [child.stdout, child.stderr]) s.on("data", (d) => (out += d));
@@ -30,7 +32,7 @@ async function sql(text) { const c = new pg.Client({ connectionString: server })
 const signals = (page) => page.detected.map((d) => d.type);
 
 test("measures an awkward app and finds the planted problems", opts, async () => {
-  const names = ["simple", "named", "binary", "sqlerror", "parallel", "loop", "scan", "all", "boom", "consistent"];
+  const names = ["simple", "named", "binary", "sqlerror", "parallel", "loop", "scan", "all", "boom", "consistent", "closes"];
   const r = await breaksat(config("t full", 4321, {
     app: { databaseEnv: parts }, login: { path: "/login", form: { user: "x" }, csrf: { field: "_token" } }, load: { users: [1, 3], seconds: 1 }, endpoints: pages(...names),
     scale: { sizes: [100, 20_000], tables: { "TagNote": 1, "PostTag": 2, view_log: 2, "Post": 1, "User": 0.2, "other.profile": 0.2 }, columns: { "Post.body": "'body ' || g" }, links: { "view_log.post": "Post.id" }, copy: { "view_log.author": "post.authorId" } },
@@ -42,12 +44,13 @@ test("measures an awkward app and finds the planted problems", opts, async () =>
   assert.ok(signals(r.page("loop")).includes("n+1"), r.out);
   assert.ok(signals(r.page("scan")).includes("missing-index"), r.out);
   assert.ok(signals(r.page("all")).includes("unbounded"), r.out);
+  assert.equal(r.page("closes").results.at(-1).bytes, 3e6);
   assert.equal(r.page("consistent").results.at(-1).status, "ok", r.out);
   assert.equal(r.page("boom").results.at(-1).status, "error"); assert.match(r.out, /too many/);
   assert.equal(r.data.load.steps.length, 2);
   assert.equal((await sql("SELECT FROM pg_database WHERE datname = 'breaksat_t_full'")).length, 0, "the temporary database is removed");
-  const report = await new Promise((ok) => spawn(process.execPath, [tool, "report"], { cwd: r.dir }).on("close", ok));
-  assert.equal(report, 0); assert.match(fs.readFileSync(path.join(r.dir, ".breaksat/report.html"), "utf8"), /t full/);
+  const report = await new Promise((ok) => spawn(process.execPath, [tool, "report", "--after", "before"], { cwd: r.dir }).on("close", ok));
+  assert.equal(report, 0); assert.match(fs.readFileSync(path.join(r.dir, ".breaksat/report.html"), "utf8"), /t full[\s\S]*Same/);
 });
 
 test("a page that stops answering is reported and not called again", opts, async () => {

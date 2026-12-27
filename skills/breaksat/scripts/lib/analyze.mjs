@@ -1,4 +1,5 @@
 // Turns raw measurements into findings. Each finding quotes the number that triggered it.
+import { createHash } from "node:crypto";
 export const shape = (sql) => sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/'(?:[^']|'')*'/g, "?").replace(/\b\d+(\.\d+)?\b/g, (n, _d, at, all) => (all[at - 1] === "$" ? n : "?"))
   .replace(/\(\s*\$\d+(\s*,\s*\$\d+)+\s*\)/g, "($…)").replace(/\s+/g, " ").trim();
 const NOISE = /^(begin|commit|rollback|set |show |discard|deallocate|savepoint|release|select \? ?$)/i;
@@ -54,7 +55,31 @@ export function breakPoint(results, budget) {
   return { rows: Math.round(rows / digits) * digits, why: "slow" };
 }
 
+// Lets answers from two runs be compared: times made during the run and random ids differ every time and mean nothing.
+export function fingerprint(body, since, anyOrder = false) {
+  const ids = new Map(), late = (ms) => ms >= since - 2000;
+  const text = body.toString("utf8")
+    .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?/g, (t, zone) => { const iso = t.replace(" ", "T"); return (zone ? late(Date.parse(iso)) : late(Date.parse(iso + "Z")) || late(Date.parse(iso))) ? "<now>" : t; })
+    .replace(/\b1\d{12}\b/g, (n) => (late(Number(n)) ? "<now>" : n))
+    .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, (id) => { if (!ids.has(id)) ids.set(id, `<id ${ids.size}>`); return ids.get(id); });
+  // Without ORDER BY a database may return the same rows in another order. Sorting the pieces shows whether that is the only difference.
+  const compared = anyOrder ? text.replace(/<id \d+>/g, "<id>").split(/[,{}[\]]+/).sort().join(",") : text;
+  return createHash("sha256").update(compared).digest("hex").slice(0, 16);
+}
+
 function walk(plan, visit) { visit(plan); for (const child of plan.Plans ?? []) walk(child, visit); }
+
+// The size of the largest subquery result that Postgres goes through row by row, over and over.
+function repeatedList(plan, estimated) {
+  const hashed = new Set(); let largest = 0;
+  walk(plan, (n) => { for (const text of [n.Filter, n["Join Filter"], n["Index Cond"], ...(n.Output ?? [])]) for (const m of (text ?? "").matchAll(/hashed (SubPlan \d+)/g)) hashed.add(m[1]); });
+  walk(plan, (n) => {
+    if (n["Parent Relationship"] !== "SubPlan" || hashed.has(n["Subplan Name"])) return;
+    const rows = estimated ? n["Plan Rows"] : n["Actual Rows"] ?? 0;
+    if (rows >= 1000 && (estimated || n["Actual Loops"] >= 5)) largest = Math.max(largest, rows);
+  });
+  return largest;
+}
 
 export function detect(endpoint, budget) {
   const measured = endpoint.results.filter((r) => r.typical != null), last = measured.at(-1), found = [];
@@ -70,7 +95,11 @@ export function detect(endpoint, budget) {
     if (q.maxRows >= 500 && first && slope([[measured[0].size, first.maxRows], [last.size, q.maxRows]]) > 0.5)
       found.push({ type: "unbounded", severity: 2, title: `Loads ${fmt(q.maxRows)} rows, and more as data grows`, sql: q.sql,
         evidence: `${fmt(first.maxRows)} rows at the smallest size, ${fmt(q.maxRows)} at the largest` });
-    if (q.plan) walk(q.plan, (node) => {
+    const repeated = q.plan && repeatedList(q.plan, q.tableRows);
+    if (repeated) { // here an index suggestion would send the reader the wrong way
+      found.push({ type: "subquery", severity: q.ms > budget ? 3 : 2, title: `Searches a list of ${fmt(repeated)} rows again for each row`, sql: q.sql,
+        evidence: `A subquery in the filter cannot be looked up quickly${q.tableRows ? " (estimated by Postgres)" : ""}. ${fmt(q.ms)} ms in total.`, hint: "Often caused by OR between two subqueries or relation filters. An index will probably not help: rewrite the condition." });
+    } else if (q.plan) walk(q.plan, (node) => {
       const loops = node["Actual Loops"] ?? 1, kept = q.tableRows ? node["Plan Rows"] : (node["Actual Rows"] ?? 0) * loops;
       const removed = q.tableRows ? (node.Filter ? (q.tableRows[node["Relation Name"]] ?? 0) - kept : 0) : (node["Rows Removed by Filter"] ?? 0) * loops;
       if (!/Seq Scan/.test(node["Node Type"]) || removed < 5000 || kept > removed / 10) return;
@@ -84,7 +113,7 @@ export function detect(endpoint, budget) {
     evidence: `${Math.round((appMs / last.typical) * 100)}% of the response time. ${growth > 1.4 ? "It grows faster than the data, which suggests a loop inside a loop." : "Includes reading query results and building the response."}` });
   if (last.bytes > 500_000) found.push({ type: "payload", severity: last.bytes > 2_000_000 ? 2 : 1, title: `Sends ${(last.bytes / 1e6).toFixed(1)} MB per response`,
     evidence: `${(measured[0].bytes / 1e6).toFixed(2)} MB at the smallest size, before compression` });
-  if (last.steps >= 4 && last.dbMs > last.typical * 0.5 && last.queryCount - last.queries.reduce((n, q) => n + q.repeats, 0) >= 3 && !found.some((f) => f.type === "n+1"))
+  if (last.steps >= 4 && last.typical >= 100 && last.dbMs > last.typical * 0.5 && last.queryCount - last.queries.reduce((n, q) => n + q.repeats, 0) >= 3 && !found.some((f) => f.type === "n+1"))
     found.push({ type: "waterfall", severity: 1, title: `${last.steps} queries run one after another`, evidence: `Waiting for them is ${Math.round((last.dbMs / last.typical) * 100)}% of the response time. Read the code to see which are independent.` });
   return found.sort((a, b) => b.severity - a.severity);
 }

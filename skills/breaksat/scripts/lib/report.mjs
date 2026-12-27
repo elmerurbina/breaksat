@@ -122,7 +122,7 @@ function table(a, b) {
   const rows = [];
   for (const e of a.endpoints) for (const [i, r] of e.results.entries()) for (const [label, x] of [["Before", r], ["After", b?.endpoints.find((q) => q.name === e.name)?.results[i]]]) {
     if (!x) continue;
-    const same = label === "After" && r.hash && x.hash ? (r.hash === x.hash ? "Same" : "Changed") : "–";
+    const same = label === "After" && r.hash && x.hash ? (r.hash === x.hash ? "Same" : r.sorted && r.sorted === x.sorted ? "Same, other order" : a.when.slice(0, 10) === b.when.slice(0, 10) ? "Changed" : "Measure both on one day") : "–";
     rows.push(`<tr><td>${esc(e.name)}</td><td>${num(r.size)}</td>${b ? `<td>${label}</td>` : ""}${x.status === "ok" ? `<td>${time(x.typical)}</td><td>${time(x.slowest)}</td><td>${time(x.dbMs)}</td><td>${num(x.queryCount)}</td><td>${size(x.bytes)}</td>` : `<td colspan="5">${x.status === "timeout" ? `No answer within ${time(a.limitMs)}${x.skipped ? " at a smaller size, so skipped" : ""}` : `Error ${x.code || ""}`}</td>`}${b ? `<td>${same}</td>` : ""}</tr>`);
   }
   return `<div class="scroll"><table><tr><th>Page</th><th>${esc(a.unit)}</th>${b ? "<th>Run</th>" : ""}<th>Typical</th><th>Slowest</th><th>In database</th><th>Queries</th><th>Size</th>${b ? "<th>Answer</th>" : ""}</tr>${rows.join("")}</table></div>`;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { slope, breakPoint, summarizeQueries, summarizeTotals } from "../skills/breaksat/scripts/lib/analyze.mjs";
+import { fingerprint, detect, slope, breakPoint, summarizeQueries, summarizeTotals } from "../skills/breaksat/scripts/lib/analyze.mjs";
 import { separateConfig } from "../skills/breaksat/scripts/lib/supabase.mjs";
 import { redact } from "../skills/breaksat/scripts/lib/report.mjs";
 import { order } from "../skills/breaksat/scripts/lib/seed.mjs";
@@ -12,6 +12,24 @@ test("the breaking point lies between the last good and the first bad size", () 
   const { rows } = breakPoint([at(1000, 100), at(10_000, 10_000)], 1000);
   assert.ok(rows > 1000 && rows < 10_000, String(rows));
   assert.equal(breakPoint([at(100, 10), at(1000, undefined, "timeout")], 1000).why, "timeout");
+});
+
+test("a subquery searched for each row is named, and no index is suggested for it", () => {
+  const plan = (filter) => ({ "Node Type": "Seq Scan", "Relation Name": "Comment", "Plan Rows": 3, Filter: filter, Plans: [{ "Node Type": "Materialize", "Parent Relationship": "SubPlan", "Subplan Name": "SubPlan 1", "Plan Rows": 300_000 }] });
+  const page = (filter) => detect({ results: [1000, 100_000].map((size) => ({ size, status: "ok", typical: 3500, dbMs: 3490, bytes: 1, steps: 1, queryCount: 1, queries: [{ sql: "s", count: 1, repeats: 0, ms: 3400, maxRows: 3, plan: plan(filter), tableRows: { Comment: 300_000 } }] })) }, 1000).map((d) => d.type);
+  assert.deepEqual(page('(("articleId" = 1) AND ((ANY (id = (SubPlan 1).col1))))'), ["subquery"]);
+  assert.deepEqual(page('(("articleId" = 1) AND ((ANY (id = (hashed SubPlan 1).col1))))'), ["missing-index"]);
+});
+
+test("answers are compared without run times and random ids", () => {
+  const since = Date.parse("2026-01-02T10:00:00Z"), f = (o) => fingerprint(Buffer.from(JSON.stringify(o)), since);
+  const a = "11111111-1111-4111-8111-111111111111", b = "22222222-2222-4222-8222-222222222222";
+  assert.equal(f({ id: a, at: "2026-01-02T10:00:05.123Z" }), f({ id: b, at: "2026-01-02T10:09:00.5+00:00" }));
+  assert.notEqual(f({ at: "2026-01-01T00:00:00Z" }), f({ at: "2025-12-01T00:00:00Z" }), "stored dates still count");
+  assert.notEqual(f([a, b]), f([a, a]));
+  const any = (o) => fingerprint(Buffer.from(JSON.stringify(o)), since, true);
+  assert.notEqual(f([{ n: 1 }, { n: 2 }]), f([{ n: 2 }, { n: 1 }])); assert.equal(any([{ n: 1 }, { n: 2 }]), any([{ n: 2 }, { n: 1 }])); assert.notEqual(any([{ n: 1 }]), any([{ n: 2 }]));
+  assert.notEqual(f({ total: 1 }), f({ total: 2 }));
 });
 
 test("Supabase totals drop setup queries and count calls", () => {

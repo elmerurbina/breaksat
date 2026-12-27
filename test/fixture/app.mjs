@@ -19,6 +19,7 @@ const pages = {
 http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://x"); let body = ""; for await (const d of req) body += d;
   try {
+    if (pathname === "/closes") { await one("select 1"); res.shouldKeepAlive = false; res.useChunkedEncodingByDefault = false; res.write("x".repeat(3e6)); return res.end(); } // no length, then closed
     if (pathname === "/ready") return res.end("ok");
     if (pathname === "/login" && req.method === "GET") { res.setHeader("set-cookie", "csrf=c1; Path=/"); return res.end('<form><input type="hidden" name="_token" value="secret1"><input name="user"></form>'); }
     if (pathname === "/login") {

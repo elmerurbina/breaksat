@@ -39,7 +39,7 @@
 - `ready`: a path that answers once the app is up.
 - `databaseEnv`: every variable that holds the connection string. Prisma projects often have two, such as `DATABASE_URL` and `DIRECT_URL`. If one is missed, the app uses its normal database and the report shows 0 queries.
 - Apps that want the address in parts, or with options, use an object: `{ "DB_HOST": "{host}", "DB_PORT": "{port}", "DB_NAME": "{database}", "DB_USER": "{user}", "DB_PASSWORD": "{password}" }` or `{ "DATABASE_URL": "{url}?sslmode=disable" }`.
-- **App in Docker:** set `"databaseHost": "host.docker.internal"`, start it with `docker run --rm --name my-test -p 127.0.0.1:{port}:3000 -e DATABASE_URL my-image`, and set `"stop": "docker rm -f my-test"`. On Linux add `--add-host host.docker.internal:host-gateway`; the counting proxy listens only on this computer, so on Linux use `--network host` instead when the container cannot reach it. List every variable with `-e NAME`, because containers don't inherit them.
+- **App in Docker:** set `"databaseHost": "host.docker.internal"`, start it with `docker run --rm --name my-test -p 127.0.0.1:{port}:3000 -e DATABASE_URL my-image`, and set `"stop": "docker rm -f my-test"`. That works with Docker Desktop (Windows, macOS). On Linux, use `--network host`, leave `databaseHost` out, and make the app listen on `{port}`. List every variable with `-e NAME`, because containers don't inherit them.
 
 ## database
 - `server`: any existing database on a local Postgres server, used only to create the temporary one. The user needs permission to create databases.
@@ -74,6 +74,7 @@ Sends the request once and keeps the cookies. Use `form` instead of `body` for f
   "endpoints": [{ "name": "Messages", "api": "supabase", "path": "/rest/v1/messages?select=*&order=created_at.desc" }]
 }
 ```
+- The first run downloads about 1.5 GB of Docker images; warn the user.
 - Copies `supabase/` (not its `.env` files) and starts a second Supabase with its own name and ports. The user's local data is not touched. Migrations and `seed.sql` run as usual, and the test account is created for you.
 - `"api": "supabase"` calls the Supabase API directly, as `supabase-js` does in the browser. Turn each important `.from(...).select(...)` in the code into its address: `.eq("id", 1)` is `id=eq.1`. If every endpoint is like this, leave `app` out.
 - For pages of the app itself, give it the temporary addresses: `"databaseEnv": { "NEXT_PUBLIC_SUPABASE_URL": "{supabaseUrl}", "NEXT_PUBLIC_SUPABASE_ANON_KEY": "{supabaseAnonKey}", "SUPABASE_SERVICE_ROLE_KEY": "{supabaseServiceKey}" }`. Next.js puts `NEXT_PUBLIC_` values into the build, so set `app.build` and build again afterwards for normal use.

@@ -51,6 +51,7 @@ The output lists signals per page. A signal says what happened, not why. Open th
 |---|---|
 | `n+1` | A query inside a loop, or an ORM relation loaded one row at a time |
 | `missing-index` | A filter, join or sort column without an index |
+| `subquery` | `OR` between two subqueries or relation filters. Often written by an ORM, so read the SQL, not only the code |
 | `unbounded` | A list without a limit, or rows loaded only to be counted or summed |
 | `app-time` | Nested loops, `find` inside a loop, or sums the database could do |
 | `duplicate` | The same user, settings or permission loaded several times per request |
@@ -59,7 +60,7 @@ The output lists signals per page. A signal says what happened, not why. Open th
 
 Then read the same routes for wasteful **business logic** that numbers alone can't show: work done before checking whether it is needed, data fetched and thrown away, results recalculated on every request that rarely change, slow outside calls that the visitor has to wait for. [references/fixes.md](references/fixes.md) has patterns and traps.
 
-Signals are leads, not verdicts. Queries that run one after another are often needed in that order, and an ORM may split one call into several. For Supabase, plans are estimated and repeated values are unknown, so check the policies (row-level security) as well as the query.
+Signals are leads, not verdicts: measure the fix before you call it one. Queries that run one after another are often needed in that order, and an ORM may split one call into several. For Supabase, plans are estimated and repeated values are unknown, so check the policies (row-level security) as well as the query.
 
 If a signal turns out to be harmless, say why instead of reporting it as a problem.
 
@@ -101,7 +102,7 @@ node "<skill>/scripts/breaksat.mjs" run --label after
 node "<skill>/scripts/breaksat.mjs" report --after after
 ```
 
-Check the "Answer" column in the report. "Changed" means the JSON is different from before: either you meant that (such as adding pages to a list, which also needs a change on the screen that uses it) or the fix broke something. Run the project's own tests too.
+Check the "Answer" column in the report. "Same, other order" means the query has no `ORDER BY`, so its order was never guaranteed; add one if the screen depends on it. "Changed" means the JSON is different from before: either you meant that (such as adding pages to a list, which also needs a change on the screen that uses it) or the fix broke something. Run the project's own tests too.
 
 If a fix made no real difference, say so and undo it.
 
