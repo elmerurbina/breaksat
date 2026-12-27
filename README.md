@@ -1,0 +1,75 @@
+# breaksat
+
+**Find out where your app breaks before your users do.**
+
+*"My app **breaks at** 51,000 orders."* An agent skill for Claude Code and other tools that support Agent Skills. It fills a temporary Postgres database with more and more data, calls your pages at each size and with many visitors at once, counts every query, and writes a report you can share: graphs, the exact code to optimize, and proof that the fix worked.
+
+Ask your agent: *"Is this app ready to launch?"* or *"What will get slow when we have 100,000 orders?"*
+
+<!-- Add a screenshot of examples/sample-report.html here -->
+
+## Install
+
+Claude Code:
+
+```
+/plugin marketplace add OWNER/breaksat
+/plugin install breaksat@breaksat
+```
+
+Other agents: copy the folder `skills/breaksat` into your agent's skills folder.
+
+Nothing else to install. You need Node 20.11+ and Postgres on your own computer (Docker is fine).
+
+## What you get
+
+| | |
+|---|---|
+| **The breaking point** | The number of rows at which each page passes your time limit |
+| **The cause** | One query per row, missing indexes, lists without a limit, slow loops, repeated questions, oversized answers |
+| **The code** | The lines responsible, next to a suggested fix |
+| **The proof** | The same test after the fix, including whether the answer stayed the same |
+
+## Demo result
+
+[examples/shop](examples/shop) is a small Next.js shop with five common mistakes. Measured on one development computer with 100,000 orders:
+
+SHOP_TABLE
+
+See the [full report](examples/sample-report.html) (download it and open it in a browser).
+
+## Tested on real apps
+
+OSS_TABLE
+
+These numbers show that breaksat works with different kinds of apps. They come from made-up data on one computer and are not a judgement of the projects.
+
+## Try the demo
+
+```
+docker run -d --name breaksat-demo-pg -e POSTGRES_PASSWORD=breaksat -p 127.0.0.1:55440:5432 postgres:17-alpine
+cd examples/shop
+npm install
+node ../../skills/breaksat/scripts/breaksat.mjs run --label before
+node ../../skills/breaksat/scripts/breaksat.mjs report
+```
+
+## Is it safe?
+
+- It creates its own database and deletes it at the end. Your data is not touched.
+- It refuses databases on other computers, so it cannot overload production.
+- It sends only GET requests, plus the login you set up.
+- It changes your code only after you agree.
+
+The app does run with its normal settings, so use dummy keys for paid services. More in [SECURITY.md](SECURITY.md).
+
+## Limits
+
+- Postgres only, including Supabase. GET requests only.
+- For the Supabase API, query plans are estimates and repeated questions cannot be seen.
+- Query counts and growth carry over to production. Exact times and visitor numbers do not.
+- It does not test security. [Strix](https://github.com/usestrix/strix) and [Shannon](https://github.com/KeygraphHQ/shannon) do.
+
+## License
+
+[MIT](LICENSE). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).

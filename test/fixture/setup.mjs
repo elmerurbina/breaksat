@@ -1,0 +1,14 @@
+import pg from "../../skills/breaksat/scripts/vendor/pg.mjs";
+const e = process.env, c = new pg.Client(e.DB_URL ? { connectionString: e.DB_URL } : { host: e.DB_HOST, port: e.DB_PORT, database: e.DB_NAME, user: e.DB_USER, password: e.DB_PASSWORD });
+await c.connect();
+await c.query(`CREATE TYPE "Role" AS ENUM ('ADMIN','USER'); CREATE SCHEMA other;
+CREATE TABLE "User"(id text primary key, email varchar(80) not null unique, role "Role" not null, "managerId" text references "User"(id), meta jsonb not null, tags text[] not null, "createdAt" timestamp(3) not null default current_timestamp, "deletedAt" timestamp);
+CREATE TABLE other.profile("userId" text primary key references "User"(id), bio text not null, age smallint not null, seen interval not null, ip inet not null, raw bytea not null);
+CREATE TABLE "Post"(id uuid primary key default gen_random_uuid(), "authorId" text not null references "User"(id), slug text unique not null, body text, score numeric(8,2) not null, total numeric generated always as (score*2) stored);
+CREATE TABLE "Tag"(id bigint generated always as identity primary key, label text not null);
+CREATE TABLE "PostTag"("postId" uuid references "Post"(id), "tagId" bigint references "Tag"(id), note text, primary key("postId","tagId"));
+CREATE TABLE "TagNote"(id serial primary key, "postId" uuid not null, "tagId" bigint not null, foreign key("postId","tagId") references "PostTag"("postId","tagId"));
+CREATE TABLE view_log(id serial primary key, post uuid not null, author text not null);
+INSERT INTO "User" VALUES ('u1','a@example.test','ADMIN',null,'{"a":1}','{x}'),('u2','b@example.test','USER','u1','{}','{}');
+INSERT INTO "Tag"(label) SELECT 't'||g FROM generate_series(1,20) g;`);
+await c.end();

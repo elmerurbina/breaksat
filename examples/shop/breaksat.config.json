@@ -1,0 +1,30 @@
+{
+  "name": "Demo shop",
+  "app": {
+    "build": "npx next build",
+    "start": "npx next start -p {port}",
+    "port": 4310,
+    "ready": "/api/products/1",
+    "databaseEnv": ["DATABASE_URL"]
+  },
+  "database": {
+    "server": "postgres://postgres:breaksat@127.0.0.1:55440/postgres",
+    "setup": ["node db/setup.mjs"]
+  },
+  "scale": {
+    "unit": "orders",
+    "sizes": [1000, 10000, 100000],
+    "tables": { "customers": 0.1, "products": 0.1, "orders": 1, "order_items": 3 },
+    "hot": ["orders.customer_id"]
+  },
+  "endpoints": [
+    { "name": "Orders list", "path": "/api/orders" },
+    { "name": "Product list", "path": "/api/products" },
+    { "name": "Product details", "path": "/api/products/{id}", "params": { "id": "SELECT id FROM products ORDER BY id LIMIT 1" } },
+    { "name": "Customer orders", "path": "/api/customers/{id}/orders", "params": { "id": "SELECT id FROM customers ORDER BY id DESC LIMIT 1" } },
+    { "name": "Top products report", "path": "/api/reports/top-products" },
+    { "name": "Dashboard page", "path": "/dashboard" }
+  ],
+  "budgetMs": 1000,
+  "load": { "users": [1, 5, 10, 25, 50], "seconds": 3 }
+}

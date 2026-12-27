@@ -1,0 +1,29 @@
+name: test
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { node: [20, 24], postgres: [14, 17] } }
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env: { POSTGRES_PASSWORD: breaksat }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env: { BREAKSAT_TEST_DB: "postgres://postgres:breaksat@127.0.0.1:5432/postgres" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - run: npm test
+  other-systems:
+    runs-on: ${{ matrix.os }}
+    strategy: { matrix: { os: [windows-latest, macos-latest] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm test

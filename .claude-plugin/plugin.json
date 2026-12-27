@@ -1,0 +1,16 @@
+{
+  "name": "breaksat",
+  "version": "1.0.0",
+  "description": "Find out where your app breaks before your users do: grows a throwaway Postgres database, measures every page, links each slowdown to the code and writes a shareable report.",
+  "author": {
+    "name": "breaksat contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "performance",
+    "postgres",
+    "load-testing",
+    "n-plus-one",
+    "supabase"
+  ]
+}
