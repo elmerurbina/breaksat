@@ -1,9 +1,29 @@
 {
   "name": "breaksat",
   "version": "1.0.0",
-  "private": true,
   "description": "Find out where your app breaks before your users do: grows a throwaway Postgres database, measures every page, links each slowdown to the code and writes a shareable report.",
+  "keywords": [
+    "agent-skill",
+    "claude-code",
+    "performance",
+    "postgres",
+    "load-testing",
+    "n-plus-one",
+    "supabase"
+  ],
+  "homepage": "https://github.com/elmerurbina/breaksat#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elmerurbina/breaksat.git"
+  },
   "type": "module",
+  "bin": {
+    "breaksat": "bin/breaksat.mjs"
+  },
+  "files": [
+    "bin",
+    "skills"
+  ],
   "license": "MIT",
   "engines": {
     "node": ">=20.11"

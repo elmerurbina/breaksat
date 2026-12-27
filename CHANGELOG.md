@@ -6,3 +6,4 @@
 - Sign-in by form, hidden form token, token in the answer, Supabase or your own script.
 - Checks that a fix did not change the answer.
 - Shareable report with before and after.
+- Install with one `npx` command.

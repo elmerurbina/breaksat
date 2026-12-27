@@ -12,5 +12,7 @@
     "load-testing",
     "n-plus-one",
     "supabase"
-  ]
+  ],
+  "homepage": "https://github.com/elmerurbina/breaksat",
+  "repository": "https://github.com/elmerurbina/breaksat"
 }

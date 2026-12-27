@@ -10,14 +10,26 @@ Ask your agent: *"Is this app ready to launch?"* or *"What will get slow when we
 
 ## Install
 
-Claude Code:
+In your project folder:
 
 ```
-/plugin marketplace add elmerurbina/breaksat
-/plugin install breaksat@breaksat
+npx skills add elmerurbina/breaksat
 ```
 
-Other agents: copy the folder `skills/breaksat` into your agent's skills folder.
+It asks which agent you use (Claude Code, Cursor, Codex and others). Only for Claude Code, without questions:
+
+```
+npx github:elmerurbina/breaksat
+```
+
+Add `--global` to either one to use breaksat in all your projects.
+
+<details><summary>Other ways</summary>
+
+- **Claude Code plugin:** `/plugin marketplace add elmerurbina/breaksat`, then `/plugin install breaksat@breaksat`
+- **By hand:** copy the folder `skills/breaksat` into your agent's skills folder
+
+</details>
 
 Nothing else to install. You need Node 20.11+ and Postgres on your own computer (Docker is fine).
 
