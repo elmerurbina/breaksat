@@ -6,7 +6,7 @@
 
 **Find out where your app breaks before your users do.**
 
-[![npm](https://img.shields.io/npm/v/breaksat?color=38bdf8)](https://www.npmjs.com/package/breaksat) [![tests](https://github.com/elmerurbina/breaksat/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/elmerurbina/breaksat/actions/workflows/test.yml) [![license](https://img.shields.io/badge/license-MIT-38bdf8)](LICENSE)
+[![npm](https://img.shields.io/npm/v/breaksat?color=38bdf8)](https://www.npmjs.com/package/breaksat) [![tests](https://github.com/elmerurbina/breaksat/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/elmerurbina/breaksat/actions/workflows/test.yml) [![Agensi](https://img.shields.io/badge/Agensi-breaksat-38bdf8)](https://www.agensi.io/skills/breaksat) [![license](https://img.shields.io/badge/license-MIT-38bdf8)](LICENSE)
 
 [Install](#install) · [Use it](#use-it) · [What it finds](#what-it-finds) · [Real apps](#tested-on-real-apps) · [Is it safe?](#is-it-safe)
 
@@ -74,6 +74,13 @@ npx skills add elmerurbina/breaksat
 ```
 
 It asks which agent you use and puts the skill in the right place.
+
+### Agensi
+
+breaksat is free on **[Agensi](https://www.agensi.io/skills/breaksat)**, a marketplace of skills for AI agents. You need an Agensi account.
+
+1. [Connect your agent to Agensi](https://www.agensi.io/docs/mcp-setup). You do this only once.
+2. Ask your agent: *"Use the Breaksat skill from Agensi. Is this app ready to launch?"*
 
 ### Claude's plugin directory
 
