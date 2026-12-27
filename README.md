@@ -10,16 +10,16 @@ Ask your agent: *"Is this app ready to launch?"* or *"What will get slow when we
 
 ## Install
 
-In your project folder:
+In your project folder, for Claude Code:
+
+```
+npx breaksat
+```
+
+For Cursor, Codex and other agents (it asks which one you use):
 
 ```
 npx skills add elmerurbina/breaksat
-```
-
-It asks which agent you use (Claude Code, Cursor, Codex and others). Only for Claude Code, without questions:
-
-```
-npx github:elmerurbina/breaksat
 ```
 
 Add `--global` to either one to use breaksat in all your projects.
@@ -27,6 +27,7 @@ Add `--global` to either one to use breaksat in all your projects.
 <details><summary>Other ways</summary>
 
 - **Claude Code plugin:** `/plugin marketplace add elmerurbina/breaksat`, then `/plugin install breaksat@breaksat`
+- **Straight from GitHub:** `npx github:elmerurbina/breaksat`
 - **By hand:** copy the folder `skills/breaksat` into your agent's skills folder
 
 </details>
