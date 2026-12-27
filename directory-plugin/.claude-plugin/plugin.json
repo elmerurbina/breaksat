@@ -13,5 +13,9 @@
     "n-plus-one"
   ],
   "homepage": "https://github.com/elmerurbina/breaksat",
-  "repository": "https://github.com/elmerurbina/breaksat"
+  "repository": "https://github.com/elmerurbina/breaksat",
+  "documentationUrl": "https://github.com/elmerurbina/breaksat/tree/main/directory-plugin#readme",
+  "supportUrl": "https://github.com/elmerurbina/breaksat/issues",
+  "privacyPolicyUrl": "https://github.com/elmerurbina/breaksat/blob/main/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/elmerurbina/breaksat/blob/main/LICENSE"
 }
